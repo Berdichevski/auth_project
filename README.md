@@ -1,84 +1,80 @@
-# Custom Auth & RBAC (Django DRF + PostgreSQL)
+# Аутентификация и роли в Django REST Framework
 
-Кастомные аутентификация (bcrypt+JWT) и авторизация (RBAC).<br>
-— Регистрация, логин/логаут, профиль (GET/PUT/DELETE soft)<br>
-— RBAC через таблицы Role, BusinessElement, AccessRoleRule<br>
-— Mock products с проверкой "свои/все"<br>
+API для регистрации, входа и работы с профилем. Для входа используются JWT, пароли хранятся в виде хешей bcrypt. Пример с каталогом товаров показывает, как роль меняет доступ к одним и тем же данным.
 
-## Установка
-python -m venv venv <br>
-.\venv\Scripts\Activate.ps1 <br>
-pip install -r requirements.txt
+| Роль | Доступ к товарам в примере |
+| --- | --- |
+| `admin` | Все товары |
+| `manager` | Все товары |
+| `user` | Товары, у которых `owner_id` совпадает с ID пользователя |
 
-# Переменные окружения (.env)
-DJANGO_SECRET_KEY <br>
-DB_NAME <br>
-DB_USER <br>
-DB_PASSWORD <br>
-DB_HOST <br>
-DB_PORT
+Права задаются через модели `Role`, `BusinessElement` и `AccessRoleRule`.
 
-python manage.py makemigrations access accounts business <br>
+## Локальный запуск
+
+Нужны Python и PostgreSQL. В корне проекта создай файл `.env` со значениями `DJANGO_SECRET_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` и `DB_PORT`.
+
+В PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python manage.py migrate
+python manage.py runserver
+```
 
-## Сидинг (пример)
-python manage.py shell <<'PY' <br>
-from access.models import Role,BusinessElement,AccessRoleRule <br>
+## Проверка прав на примере каталога
+
+В отдельном терминале открой `python manage.py shell` и выполни код ниже в пустой локальной базе. Учётные записи предназначены для этого примера.
+
+```python
+from access.models import Role,BusinessElement,AccessRoleRule
 from accounts.models import User
 
-r_admin=Role.objects.create(name='admin') <br>
-r_manager=Role.objects.create(name='manager') <br>
-r_user=Role.objects.create(name='user') <br>
-r_guest=Role.objects.create(name='guest') <br>
+r_admin=Role.objects.create(name='admin')
+r_manager=Role.objects.create(name='manager')
+r_user=Role.objects.create(name='user')
+r_guest=Role.objects.create(name='guest')
 
-el_users=BusinessElement.objects.create(name='users') <br>
-el_products=BusinessElement.objects.create(name='products') <br>
-el_orders=BusinessElement.objects.create(name='orders') <br>
+el_users=BusinessElement.objects.create(name='users')
+el_products=BusinessElement.objects.create(name='products')
+el_orders=BusinessElement.objects.create(name='orders')
 
-for el in (el_users,el_products,el_orders): <br>
-    AccessRoleRule.objects.create(role=r_admin, element=el, <br>
-        read_permission=True, read_all_permission=True, <br>
-        create_permission=True,<br>
-        update_permission=True, update_all_permission=True, <br>
-        delete_permission=True, delete_all_permission=True) <br>
+for el in (el_users,el_products,el_orders):
+    AccessRoleRule.objects.create(role=r_admin, element=el,
+        read_permission=True, read_all_permission=True,
+        create_permission=True,
+        update_permission=True, update_all_permission=True,
+        delete_permission=True, delete_all_permission=True)
 
-AccessRoleRule.objects.create(role=r_user, element=el_users, <br>
-    read_permission=True, update_permission=True, delete_permission=True) <br>
-AccessRoleRule.objects.create(role=r_user, element=el_products, <br>
-    read_permission=True, create_permission=True, update_permission=True, delete_permission=True) <br>
-AccessRoleRule.objects.create(role=r_user, element=el_orders, <br>
-    read_permission=True, create_permission=True, update_permission=True, delete_permission=True) <br>
+AccessRoleRule.objects.create(role=r_user, element=el_users,
+    read_permission=True, update_permission=True, delete_permission=True)
+AccessRoleRule.objects.create(role=r_user, element=el_products,
+    read_permission=True, create_permission=True, update_permission=True, delete_permission=True)
+AccessRoleRule.objects.create(role=r_user, element=el_orders,
+    read_permission=True, create_permission=True, update_permission=True, delete_permission=True)
 
-AccessRoleRule.objects.create(role=r_manager, element=el_products, <br>
-    read_permission=True, read_all_permission=True, create_permission=True, update_permission=True, update_all_permission=True) <br>
-AccessRoleRule.objects.create(role=r_manager, element=el_orders, <br>
-    read_permission=True, read_all_permission=True) <br>
+AccessRoleRule.objects.create(role=r_manager, element=el_products,
+    read_permission=True, read_all_permission=True, create_permission=True, update_permission=True, update_all_permission=True)
+AccessRoleRule.objects.create(role=r_manager, element=el_orders,
+    read_permission=True, read_all_permission=True)
 
-User.objects.create_user(email='admin@example.com', password='admin123', first_name='Admin', last_name='Root', role=r_admin) <br>
-User.objects.create_user(email='user1@example.com', password='user12345', first_name='Ivan', last_name='Ivanov', role=r_user) <br>
-User.objects.create_user(email='user2@example.com', password='user12345', first_name='Petr', last_name='Petrov', role=r_user) <br>
-PY
+User.objects.create_user(email='admin@example.com', password='admin123', first_name='Admin', last_name='Root', role=r_admin)
+User.objects.create_user(email='user1@example.com', password='user12345', first_name='Ivan', last_name='Ivanov', role=r_user)
+User.objects.create_user(email='user2@example.com', password='user12345', first_name='Petr', last_name='Petrov', role=r_user)
+```
 
-## Запуск
-python manage.py runserver
+Отправь `GET http://127.0.0.1:8000/api/products/` без токена. Ожидается ответ `401`. Затем войди через `POST /api/login/` и повтори запрос с заголовком `Authorization: Bearer <token>`. Администратор увидит все демонстрационные товары. Для обычного пользователя сервер отфильтрует товары по его ID. Если у роли нет права на чтение каталога, сервер вернёт `403`.
 
-## Эндпоинты
-POST /api/register/ <br>
-POST /api/login/ <br>
-POST /api/logout/ <br>
-GET  /api/profile/ <br>
-PUT  /api/profile/ <br>
-DELETE /api/profile/  # soft delete (is_active=False) <br>
-GET  /api/products/   # mock <br>
-GET  /api/access-rules/ <br>
-POST /api/access-rules/ <br>
-PUT /api/access-rules/  # только admin <br>
-GET/POST /api/roles/ <br> 
-GET/POST /api/elements/  # только admin <br>
+## Маршруты
 
-## Авторизация
-— Без токена или неверный токен → 401 <br>
-— Токен есть, но прав нет → 403 
+| Задача | Маршрут |
+| --- | --- |
+| Регистрация и вход | `POST /api/register/`, `POST /api/login/`, `POST /api/logout/` |
+| Профиль | `GET`, `PUT`, `DELETE /api/profile/` |
+| Каталог | `GET /api/products/` |
+| Правила и роли | `/api/access-rules/`, `/api/roles/`, `/api/elements/` |
 
-## Примечание
-Мы не используем встроенный DRF TokenAuth / SessionAuth. <br> 
+Тесты находятся в [accounts/tests](accounts/tests) и [access/tests](access/tests). Для запуска используй `python manage.py test` с локальным PostgreSQL.
+
